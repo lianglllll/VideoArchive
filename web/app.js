@@ -33,6 +33,10 @@ const state = {
   browseQuery: '',
   deps: null,
   deleting: '',
+  clips: [],
+  clipId: '',
+  clipIn: 0,
+  clipOut: 0,
 }
 
 /* ------------------------------------------------------------------ 工具 */
@@ -119,10 +123,11 @@ async function api(path, options = {}) {
 /* ------------------------------------------------------------------ 加载 */
 async function load({ silent = false } = {}) {
   try {
-    const [videos, live] = await Promise.all([api('/videos'), api('/state')])
+    const [videos, live, clips] = await Promise.all([api('/videos'), api('/state'), api('/clips').catch(() => ({ clips: [] }))])
     state.videos = videos.videos || []
     state.stats = videos.stats || live.stats || {}
     state.live = live
+    state.clips = clips.clips || []
     try {
       const view = await api('/games')
       state.games = view.games || []
@@ -326,6 +331,7 @@ function render() {
     $('#grid').hidden = true
     $('#browseView').hidden = true
     $('#gamesView').hidden = true
+    $('#clipsView').hidden = true
     $('#settingsView').hidden = true
     const empty = $('#empty')
     empty.hidden = false
@@ -343,6 +349,7 @@ function render() {
   $('#grid').hidden = tab !== 'library'
   $('#browseView').hidden = tab !== 'browse'
   $('#gamesView').hidden = tab !== 'games'
+  $('#clipsView').hidden = tab !== 'clips'
   $('#settingsView').hidden = tab !== 'settings'
   if (tab === 'library') {
     renderGrid()
@@ -352,6 +359,9 @@ function render() {
   } else if (tab === 'games') {
     $('#empty').hidden = true
     renderGames()
+  } else if (tab === 'clips') {
+    $('#empty').hidden = true
+    renderClips()
   } else {
     $('#empty').hidden = true
     renderSettings()
@@ -1075,6 +1085,7 @@ function refreshDetail(id) {
   const src = mediaUrl(`${API}/video?id=${encodeURIComponent(id)}`)
   if (player.dataset.id !== id) {
     player.dataset.id = id
+    resetClipMarks()
     player.src = src
     $('#playerHint').hidden = true
     player.onerror = () => {
@@ -1160,6 +1171,187 @@ async function saveDetail() {
 }
 
 /* ------------------------------------------------------------------ 设置 */
+/* ------------------------------------------------------------------ 素材空间 */
+function renderClips() {
+  const grid = $('#clipsGrid')
+  const empty = $('#clipsEmpty')
+  const count = $('#clipsCount')
+  const clips = state.clips || []
+  if (count) count.textContent = clips.length ? `共 ${clips.length} 个片段` : ''
+  if (!clips.length) {
+    grid.innerHTML = ''
+    empty.hidden = false
+    return
+  }
+  empty.hidden = true
+  grid.innerHTML = clips
+    .map((clip) => {
+      const badge =
+        clip.state === 'cutting'
+          ? '<span class="badge pending">切片中</span>'
+          : clip.state === 'error'
+            ? '<span class="badge error">失败</span>'
+            : !clip.exists
+              ? '<span class="badge error">文件不在了</span>'
+              : ''
+      const cover = clip.cover
+        ? `<img loading="lazy" src="${esc(mediaUrl(clip.cover))}" alt="" />`
+        : '<div class="placeholder">还没有封面</div>'
+      return `<article class="clip-card" data-id="${esc(clip.id)}">
+        <button class="clip-cover" data-act="play" title="播放片段">${cover}${badge}<span class="clip-dur">${esc(clip.durationText)}</span></button>
+        <div class="clip-body">
+          <h3>${esc(clip.title)}</h3>
+          <div class="clip-sub">${esc(clip.game || '未识别游戏')} · ${esc(clip.rangeText)} · ${esc(clip.sizeText)}</div>
+          <div class="clip-src" title="${esc(clip.sourceName)}">来自 ${esc(clip.sourceName)}</div>
+          <div class="clip-actions">
+            <button class="btn" data-act="play">播放</button>
+            <button class="btn ghost" data-act="reveal">打开文件夹</button>
+            <button class="btn ghost" data-act="copy">复制路径</button>
+            <button class="btn ghost danger" data-act="delete">删除</button>
+          </div>
+        </div>
+      </article>`
+    })
+    .join('')
+}
+
+function findClip(id) {
+  return (state.clips || []).find((item) => item.id === id)
+}
+
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text)
+  const area = document.createElement('textarea')
+  area.value = text
+  area.style.position = 'fixed'
+  area.style.opacity = '0'
+  document.body.appendChild(area)
+  area.select()
+  const ok = document.execCommand('copy')
+  area.remove()
+  if (!ok) throw new Error('复制失败')
+}
+
+function playClip(id) {
+  const clip = findClip(id)
+  if (!clip) return
+  state.clipId = id
+  $('#clipTitleText').textContent = clip.title || '片段'
+  $('#clipMeta').textContent = [clip.game, clip.rangeText, clip.durationText, clip.sizeText].filter(Boolean).join(' · ')
+  const video = $('#clipPlayer')
+  video.src = mediaUrl(`${API}/clip?id=${encodeURIComponent(id)}`)
+  $('#clipModal').hidden = false
+  document.body.style.overflow = 'hidden'
+}
+
+function closeClipModal() {
+  $('#clipModal').hidden = true
+  const video = $('#clipPlayer')
+  video.pause()
+  video.removeAttribute('src')
+  video.load()
+  state.clipId = ''
+  document.body.style.overflow = ''
+}
+
+async function clipAction(id, act) {
+  const clip = findClip(id)
+  if (!clip) return
+  if (act === 'play') return playClip(id)
+  if (act === 'reveal') {
+    try {
+      await api('/clips/reveal', { method: 'POST', body: { id } })
+      toast('已在资源管理器里打开')
+    } catch (error) {
+      toast(error.message, 'err')
+    }
+    return
+  }
+  if (act === 'copy') {
+    try {
+      await copyText(clip.path)
+      toast('路径已复制')
+    } catch {
+      toast(clip.path)
+    }
+    return
+  }
+  if (act === 'delete') {
+    if (!window.confirm(`删除片段「${clip.title}」？片段文件会一起删掉（原录像不动）。`)) return
+    try {
+      await api('/clips/remove', { method: 'POST', body: { id, withFile: true } })
+      toast('已删除片段')
+      await load({ silent: true })
+      render()
+    } catch (error) {
+      toast(error.message, 'err')
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ 详情里的剪辑 */
+function clipLenText() {
+  const from = Number(state.clipIn) || 0
+  const to = Number(state.clipOut) || 0
+  if (!(to > from)) return '—'
+  return `${clock(from)} – ${clock(to)} · ${clock(to - from)}`
+}
+
+function markClip(which) {
+  const player = $('#player')
+  if (!player) return
+  const at = Math.max(0, Number(player.currentTime) || 0)
+  if (which === 'in') {
+    state.clipIn = at
+    if (state.clipOut && state.clipOut <= at) state.clipOut = 0
+  } else {
+    if (state.clipIn && at <= state.clipIn) {
+      toast('出点要在入点后面', 'err')
+      return
+    }
+    state.clipOut = at
+  }
+  $('#dClipLen').textContent = clipLenText()
+}
+
+function resetClipMarks() {
+  state.clipIn = 0
+  state.clipOut = 0
+  const len = $('#dClipLen')
+  if (len) len.textContent = '—'
+  const title = $('#dClipTitle')
+  if (title) title.value = ''
+}
+
+async function addClip() {
+  if (!state.selected) return
+  const from = Number(state.clipIn) || 0
+  const to = Number(state.clipOut) || 0
+  if (!(to > from)) {
+    toast('先播放到位置，按 I 设入点、O 设出点', 'err')
+    return
+  }
+  const button = $('#dClipAdd')
+  button.disabled = true
+  const label = button.textContent
+  button.textContent = '切片中…'
+  try {
+    await api('/clips/create', {
+      method: 'POST',
+      body: { videoId: state.selected, start: from, end: to, title: ($('#dClipTitle').value || '').trim() },
+    })
+    toast('切片完成，去「素材空间」看看')
+    resetClipMarks()
+    await load({ silent: true })
+    render()
+  } catch (error) {
+    toast(error.message, 'err')
+  } finally {
+    button.disabled = false
+    button.textContent = label
+  }
+}
+
 function renderSettings() {
   const config = state.live?.config || {}
   $('#cfgFrames').value = String(config.frames || 6)
@@ -1338,6 +1530,7 @@ function bind() {
       else if (target === 'gameModal') closeGameModal()
       else if (target === 'catModal') closeCategoryModal()
       else if (target === 'deleteModal') closeDeleteModal()
+      else if (target === 'clipModal') closeClipModal()
     }
   })
 
@@ -1402,6 +1595,39 @@ function bind() {
       toast(error.message, 'err')
     }
   }
+  $('#dMarkIn').onclick = () => markClip('in')
+  $('#dMarkOut').onclick = () => markClip('out')
+  $('#dMarkClear').onclick = () => resetClipMarks()
+  $('#dClipAdd').onclick = () => addClip()
+  $('#clipsGrid').onclick = (event) => {
+    const card = event.target.closest('.clip-card')
+    const act = event.target.closest('[data-act]')
+    if (!card || !act) return
+    clipAction(card.dataset.id, act.dataset.act)
+  }
+  $('#clipReveal').onclick = () => {
+    if (state.clipId) clipAction(state.clipId, 'reveal')
+  }
+  $('#clipCopy').onclick = () => {
+    if (state.clipId) clipAction(state.clipId, 'copy')
+  }
+  $('#clipDelete').onclick = () => {
+    const id = state.clipId
+    closeClipModal()
+    if (id) clipAction(id, 'delete')
+  }
+  document.addEventListener('keydown', (event) => {
+    if ($('#detail').hidden) return
+    const tag = String(event.target?.tagName || '').toLowerCase()
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return
+    if (event.key === 'i' || event.key === 'I') {
+      event.preventDefault()
+      markClip('in')
+    } else if (event.key === 'o' || event.key === 'O') {
+      event.preventDefault()
+      markClip('out')
+    }
+  })
   $('#dDelete').onclick = () => openDeleteModal(state.selected)
   $('#delRecordOnly').onclick = () => removeVideo(false)
   $('#delWithFile').onclick = () => removeVideo(true)

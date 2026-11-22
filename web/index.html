@@ -52,6 +52,7 @@
       <nav class="tabs" id="tabs">
         <button class="tab active" data-tab="library">待处理录像</button>
         <button class="tab" data-tab="browse">游戏录像</button>
+        <button class="tab" data-tab="clips">素材空间</button>
         <button class="tab" data-tab="games">游戏库</button>
         <button class="tab" data-tab="settings">设置</button>
       </nav>
@@ -68,6 +69,15 @@
         <div id="browseBody"></div>
       </section>
       <section class="games-view" id="gamesView" hidden></section>
+      <section class="clips-view" id="clipsView" hidden>
+        <div class="clips-head">
+          <h2>素材空间</h2>
+          <span class="clips-count" id="clipsCount"></span>
+        </div>
+        <p class="hint">从「待处理录像 / 游戏录像」里打开一个视频，按 I 设入点、O 设出点，再点「加入素材空间」，就会用 ffmpeg 无损切一段出来（不重编码、不动原片）。</p>
+        <div class="clips-grid" id="clipsGrid"></div>
+        <div class="clips-empty" id="clipsEmpty" hidden>还没有片段。</div>
+      </section>
       <section class="settings-page" id="settingsView" hidden>
         <h2>设置</h2>
 
@@ -139,6 +149,20 @@
             <span>标签</span>
             <input id="dTags" placeholder="用逗号隔开，例如：开放世界, 翻车, 速通" />
           </label>
+          <div class="clip-box">
+            <div class="clip-box-head">
+              <span>剪个片段</span>
+              <span class="clip-len" id="dClipLen">—</span>
+            </div>
+            <div class="clip-row">
+              <button class="btn" id="dMarkIn" title="把当前播放位置设为入点（快捷键 I）">入点 I</button>
+              <button class="btn" id="dMarkOut" title="把当前播放位置设为出点（快捷键 O）">出点 O</button>
+              <button class="btn ghost" id="dMarkClear">清空</button>
+            </div>
+            <input id="dClipTitle" class="clip-title" placeholder="片段标题（可留空，自动用文件名+时间）" />
+            <button class="btn primary" id="dClipAdd">加入素材空间</button>
+            <p class="hint" style="margin:0;font-size:11px">无损切（不重编码），会吸附到最近的关键帧，前后可能差一两秒。</p>
+          </div>
           <div class="info-actions">
             <button class="btn primary" id="dSave">保存修改</button>
             <button class="btn ghost icon-btn" id="dRefresh" title="重新读取时长、分辨率和封面" aria-label="重新读取">
@@ -249,6 +273,21 @@
         <div class="info-actions" style="justify-content: flex-start; flex-wrap: wrap; margin-top: 14px">
           <button class="btn primary" id="setupSave">开始使用</button>
           <button class="btn ghost" id="setupSkip">以后再说</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal" id="clipModal" hidden>
+      <div class="modal-backdrop" data-close="clipModal"></div>
+      <div class="clip-player">
+        <button class="close" data-close="clipModal" aria-label="关闭">✕</button>
+        <h2 id="clipTitleText"></h2>
+        <video id="clipPlayer" controls playsinline preload="metadata"></video>
+        <div class="clip-meta" id="clipMeta"></div>
+        <div class="info-actions" style="justify-content: flex-start; flex-wrap: wrap">
+          <button class="btn" id="clipReveal">打开文件夹</button>
+          <button class="btn ghost" id="clipCopy">复制路径</button>
+          <button class="btn ghost danger" id="clipDelete">删除片段</button>
         </div>
       </div>
     </div>

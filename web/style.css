@@ -1584,3 +1584,213 @@ select.chip {
   font-size: 11px;
   color: var(--faint);
 }
+
+/* ---------------------------------------------------------------- 素材空间 */
+.clips-view {
+  padding: 20px 26px 60px;
+}
+
+.clips-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.clips-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.clips-count {
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.clips-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.clip-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.clip-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border: 0;
+  background: #0d0d12;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.clip-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.clip-cover .badge {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  background: rgba(0, 0, 0, 0.62);
+  color: var(--sub);
+}
+
+.clip-cover .badge.error {
+  color: var(--err);
+}
+
+.clip-cover .badge.pending {
+  color: var(--warn);
+}
+
+.clip-dur {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  background: rgba(0, 0, 0, 0.62);
+  color: var(--text);
+}
+
+.clip-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px 12px;
+}
+
+.clip-body h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clip-sub,
+.clip-src {
+  font-size: 11px;
+  color: var(--faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clip-sub {
+  color: var(--sub);
+}
+
+.clip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.clip-actions .btn {
+  padding: 4px 9px;
+  font-size: 11px;
+}
+
+.clips-empty {
+  padding: 48px 0;
+  text-align: center;
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.clip-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.clip-box-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--sub);
+}
+
+.clip-len {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.clip-row {
+  display: flex;
+  gap: 8px;
+}
+
+.clip-title {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg-soft);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.clip-title:focus {
+  outline: none;
+  border-color: var(--line-strong);
+}
+
+.clip-player {
+  position: relative;
+  width: min(920px, 94vw);
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 22px 22px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+.clip-player h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.clip-player video {
+  width: 100%;
+  max-height: 64vh;
+  background: #000;
+  border-radius: 10px;
+}
+
+.clip-meta {
+  font-size: 12px;
+  color: var(--faint);
+}
