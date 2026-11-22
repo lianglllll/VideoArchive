@@ -60,6 +60,7 @@
 
       <section class="latest-view" id="latestView">
         <div class="latest-hero" id="latestHero"></div>
+        <div class="latest-embedded" id="latestEmbedded" hidden></div>
       </section>
 
       <section class="grid" id="grid"></section>
@@ -139,7 +140,7 @@
 
     <div class="modal" id="detail" hidden>
       <div class="modal-backdrop" data-close="detail"></div>
-      <div class="detail">
+      <div class="detail" id="detailPanel">
         <div class="detail-topbar">
           <button class="btn ghost icon-btn" id="dRefresh" title="重新读取时长、分辨率和封面" aria-label="重新读取">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">

@@ -19,6 +19,7 @@ const state = {
   stats: {},
   live: null,
   selected: '',
+  embedded: false,
   dirty: false,
   polling: false,
   pollTimer: null,
@@ -480,9 +481,12 @@ function cardHtml(item) {
 /* ------------------------------------------------------------------ 最新录像 */
 function renderLatest() {
   const box = $('#latestHero')
-  if (!box) return
+  const host = $('#latestEmbedded')
   const item = filtered()[0]
   if (!item) {
+    if (state.embedded || state.selected) closeDetail()
+    if (host) host.hidden = true
+    box.hidden = false
     box.innerHTML = `<div class="latest-empty">
       <h2>还没有录像</h2>
       <p>把录像放进设置里的录像文件夹，再打开这个页面就会自动收进来。</p>
@@ -497,48 +501,9 @@ function renderLatest() {
     }
     return
   }
-  const cover = item.cover
-    ? `<img src="${esc(mediaUrl(item.cover))}" alt="" onerror="this.remove()" />`
-    : '<div class="placeholder">还没有封面</div>'
-  box.innerHTML = `<article class="latest-card">
-    <button class="latest-cover" data-act="open" title="打开这条录像">${cover}
-      <span class="latest-dur">${item.meta?.duration ? clock(item.meta.duration) : '—'}</span>
-    </button>
-    <div class="latest-body">
-      <div class="latest-kicker">${esc(item.game || '未识别游戏')}</div>
-      <h2>${esc(item.title || item.name)}</h2>
-      <div class="latest-meta">
-        <span>${esc(dateText(item.meta?.createdAt || item.mtimeMs))}</span>
-        <span>·</span>
-        <span>${esc(item.sizeText || bytes(item.size))}</span>
-        ${item.meta?.duration ? `<span>·</span><span>${clock(item.meta.duration)}</span>` : ''}
-      </div>
-      <div class="latest-file" title="${esc(item.name)}">${esc(item.name)}</div>
-      <div class="latest-actions">
-        <button class="btn primary" data-act="open">打开</button>
-        <button class="btn" data-act="clip">素材剪辑</button>
-        <button class="btn ghost" data-act="reveal">打开文件夹</button>
-        <button class="btn ghost" data-act="all">看全部录像</button>
-      </div>
-    </div>
-  </article>`
-  box.querySelectorAll('[data-act]').forEach((button) => {
-    button.onclick = () => {
-      const act = button.dataset.act
-      if (act === 'open') openDetail(item.id)
-      else if (act === 'clip') {
-        openDetail(item.id)
-        setTimeout(() => openClipEditor(), 80)
-      } else if (act === 'reveal') {
-        api('/reveal', { method: 'POST', body: { id: item.id } })
-          .then(() => toast('已在资源管理器里打开'))
-          .catch((error) => toast(error.message, 'err'))
-      } else if (act === 'all') {
-        state.tab = 'library'
-        render()
-      }
-    }
-  })
+  box.hidden = true
+  if (host) host.hidden = false
+  if (!(state.embedded && state.selected === item.id)) openDetail(item.id, { embedded: true })
 }
 
 function renderGrid() {
@@ -1118,22 +1083,39 @@ function renderGameOptions(selected = '') {
   select.value = games.some((game) => game.name === selected) ? selected : ''
 }
 
-function openDetail(id) {
+function openDetail(id, { embedded = false } = {}) {
   state.selected = id
   state.dirty = false
+  state.embedded = embedded
+  const panel = $('#detailPanel')
   const modal = $('#detail')
-  modal.hidden = false
-  refreshDetail(id)
-  document.body.style.overflow = 'hidden'
-  try {
-    history.replaceState(null, '', `${location.pathname}${location.search}#v/${encodeURIComponent(id)}`)
-  } catch {
-    /* ignore */
+  if (embedded) {
+    const host = $('#latestEmbedded')
+    if (host && panel.parentElement !== host) host.appendChild(panel)
+    panel.classList.add('embedded')
+    modal.hidden = true
+    document.body.style.overflow = ''
+  } else {
+    if (panel.parentElement !== modal) modal.appendChild(panel)
+    panel.classList.remove('embedded')
+    modal.hidden = false
+    document.body.style.overflow = 'hidden'
+    try {
+      history.replaceState(null, '', `${location.pathname}${location.search}#v/${encodeURIComponent(id)}`)
+    } catch {
+      /* ignore */
+    }
   }
+  refreshDetail(id)
 }
 
 function closeDetail() {
-  $('#detail').hidden = true
+  const panel = $('#detailPanel')
+  const modal = $('#detail')
+  if (panel && modal && panel.parentElement !== modal) modal.appendChild(panel)
+  if (panel) panel.classList.remove('embedded')
+  modal.hidden = true
+  state.embedded = false
   state.selected = ''
   state.dirty = false
   const player = $('#player')
@@ -2119,7 +2101,7 @@ function bind() {
       return
     }
     if (typing) return
-    if (!$('#detail').hidden && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    if (state.selected && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
       const list = filtered()
       const index = list.findIndex((item) => item.id === state.selected)
       if (index < 0) return
@@ -2232,7 +2214,7 @@ function releasePlayer() {
 function restorePlayer() {
   if (!state.selected) return
   const player = $('#player')
-  if (!player || player.src || $('#detail').hidden) return
+  if (!player || player.src || $('#detailPanel').offsetParent === null) return
   player.src = mediaUrl(`${API}/video?id=${encodeURIComponent(state.selected)}`)
 }
 

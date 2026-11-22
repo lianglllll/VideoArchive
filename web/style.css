@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   --bg: #0a0a0f;
   --bg-soft: #101017;
   --panel: #14141d;
@@ -2208,4 +2208,28 @@ select.chip {
 
 .latest-empty .row {
   justify-content: center;
+}
+/* 详情面板嵌入到「最新录像」页里时的样子：不再是弹窗 */
+.detail.embedded {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  max-height: none;
+  border-radius: 14px;
+  box-shadow: none;
+  grid-template-columns: minmax(0, 1.55fr) minmax(330px, 1fr);
+}
+
+.detail.embedded .close {
+  display: none;
+}
+
+.latest-embedded {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .detail.embedded {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
