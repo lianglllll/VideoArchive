@@ -35,6 +35,12 @@ const state = {
   deleting: '',
   clips: [],
   clipId: '',
+  clipTypes: [],
+  clipGame: '',
+  clipType: '',
+  clipQuery: '',
+  clipSel: new Set(),
+  editingClip: '',
 }
 
 /* ------------------------------------------------------------------ 工具 */
@@ -126,6 +132,7 @@ async function load({ silent = false } = {}) {
     state.stats = videos.stats || live.stats || {}
     state.live = live
     state.clips = clips.clips || []
+    state.clipTypes = Array.isArray(live.config?.clipTypes) ? live.config.clipTypes : []
     try {
       const view = await api('/games')
       state.games = view.games || []
@@ -1169,19 +1176,112 @@ async function saveDetail() {
 
 /* ------------------------------------------------------------------ 设置 */
 /* ------------------------------------------------------------------ 素材空间 */
+function clipTypesList() {
+  const list = Array.isArray(state.clipTypes) ? state.clipTypes.filter(Boolean) : []
+  return list.length ? list : ['高光', '击杀', '精彩', '失误', '教程', '剧情', '其他']
+}
+
+/** 游戏 + 素材类型 + 搜索，三个筛选条件叠加 */
+function filteredClips() {
+  let list = [...(state.clips || [])]
+  const game = state.clipGame
+  if (game === '__none') list = list.filter((clip) => !clip.game)
+  else if (game) list = list.filter((clip) => clip.game === game)
+  const type = state.clipType
+  if (type === '__none') list = list.filter((clip) => !clip.type)
+  else if (type) list = list.filter((clip) => clip.type === type)
+  const query = (state.clipQuery || '').trim().toLowerCase()
+  if (query) {
+    list = list.filter((clip) =>
+      [clip.title, clip.game, clip.type, ...(clip.tags || []), clip.sourceName].join(' ').toLowerCase().includes(query),
+    )
+  }
+  return list
+}
+
+function renderClipChips() {
+  const clips = state.clips || []
+  const games = {}
+  const types = {}
+  for (const clip of clips) {
+    const game = clip.game || ''
+    games[game] = (games[game] || 0) + 1
+    const type = clip.type || ''
+    types[type] = (types[type] || 0) + 1
+  }
+  const gameKeys = Object.keys(games)
+    .filter(Boolean)
+    .sort((a, b) => games[b] - games[a])
+  const gameChips = [{ key: '', label: '全部游戏', count: clips.length }]
+    .concat(gameKeys.map((key) => ({ key, label: key, count: games[key] })))
+    .concat(games[''] ? [{ key: '__none', label: '未识别游戏', count: games[''] }] : [])
+  const gameBox = $('#clipGameChips')
+  gameBox.innerHTML = gameChips
+    .map(
+      (chip) =>
+        `<button class="chip ${state.clipGame === chip.key ? 'active' : ''}" data-cgame="${esc(chip.key)}">${esc(chip.label)}<b>${chip.count}</b></button>`,
+    )
+    .join('')
+  gameBox.querySelectorAll('[data-cgame]').forEach((button) => {
+    button.onclick = () => {
+      state.clipGame = button.dataset.cgame
+      renderClips()
+    }
+  })
+
+  const known = clipTypesList()
+  const typeKeys = known.filter((key) => types[key]).concat(Object.keys(types).filter((key) => key && !known.includes(key)))
+  const typeChips = [{ key: '', label: '全部类型', count: clips.length }]
+    .concat(typeKeys.map((key) => ({ key, label: key, count: types[key] })))
+    .concat(types[''] ? [{ key: '__none', label: '未分类', count: types[''] }] : [])
+  const typeBox = $('#clipTypeChips')
+  typeBox.innerHTML = typeChips
+    .map(
+      (chip) =>
+        `<button class="chip ${state.clipType === chip.key ? 'active' : ''}" data-ctype="${esc(chip.key)}">${esc(chip.label)}<b>${chip.count}</b></button>`,
+    )
+    .join('')
+  typeBox.querySelectorAll('[data-ctype]').forEach((button) => {
+    button.onclick = () => {
+      state.clipType = button.dataset.ctype
+      renderClips()
+    }
+  })
+}
+
 function renderClips() {
   const grid = $('#clipsGrid')
   const empty = $('#clipsEmpty')
   const count = $('#clipsCount')
-  const clips = state.clips || []
-  if (count) count.textContent = clips.length ? `共 ${clips.length} 个片段` : ''
-  if (!clips.length) {
+  const all = state.clips || []
+  const picked = state.clipSel || new Set()
+  // 已经不在列表里的选中项清掉
+  for (const id of [...picked]) if (!all.some((clip) => clip.id === id)) picked.delete(id)
+
+  renderClipChips()
+  const list = filteredClips()
+  if (count) {
+    count.textContent = !all.length ? '' : list.length === all.length ? `共 ${all.length} 个片段` : `${list.length} / ${all.length} 个片段`
+  }
+
+  const bulk = $('#clipsBulk')
+  bulk.hidden = picked.size === 0
+  if (picked.size) {
+    $('#clipsBulkText').textContent = `已选 ${picked.size} 个`
+    const select = $('#clipsBulkType')
+    select.innerHTML = ['<option value="">设为…</option>']
+      .concat(clipTypesList().map((type) => `<option value="${esc(type)}">${esc(type)}</option>`))
+      .join('')
+  }
+
+  if (!list.length) {
     grid.innerHTML = ''
     empty.hidden = false
+    empty.textContent = all.length ? '这个筛选下没有片段。' : '还没有片段。打开一个视频，点「素材剪辑」，拖出范围后加入素材空间。'
     return
   }
   empty.hidden = true
-  grid.innerHTML = clips
+  grid.innerHTML = list
     .map((clip) => {
       const badge =
         clip.state === 'cutting'
@@ -1192,16 +1292,25 @@ function renderClips() {
               ? '<span class="badge error">文件不在了</span>'
               : ''
       const cover = clip.cover
-        ? `<img loading="lazy" src="${esc(mediaUrl(clip.cover))}" alt="" />`
+        ? `<img loading="lazy" src="${esc(mediaUrl(clip.cover))}" alt="" onerror="this.remove()" />`
         : '<div class="placeholder">还没有封面</div>'
-      return `<article class="clip-card" data-id="${esc(clip.id)}">
+      const on = picked.has(clip.id)
+      const typeBadge = clip.type ? `<span class="clip-type">${esc(clip.type)}</span>` : '<span class="clip-type none">未分类</span>'
+      const tags = (clip.tags || [])
+        .slice(0, 4)
+        .map((tag) => `<span class="tag">${esc(tag)}</span>`)
+        .join('')
+      return `<article class="clip-card ${on ? 'picked' : ''}" data-id="${esc(clip.id)}">
+        <label class="clip-check" title="选中这个片段"><input type="checkbox" data-pick="${esc(clip.id)}" ${on ? 'checked' : ''} /></label>
         <button class="clip-cover" data-act="play" title="播放片段">${cover}${badge}<span class="clip-dur">${esc(clip.durationText)}</span></button>
         <div class="clip-body">
           <h3>${esc(clip.title)}</h3>
-          <div class="clip-sub">${esc(clip.game || '未识别游戏')} · ${esc(clip.rangeText)} · ${esc(clip.sizeText)}</div>
+          <div class="clip-sub">${typeBadge}${esc(clip.game || '未识别游戏')} · ${esc(clip.rangeText)} · ${esc(clip.sizeText)}</div>
+          ${tags ? `<div class="clip-tags">${tags}</div>` : ''}
           <div class="clip-src" title="${esc(clip.sourceName)}">来自 ${esc(clip.sourceName)}</div>
           <div class="clip-actions">
             <button class="btn" data-act="play">播放</button>
+            <button class="btn ghost" data-act="edit">改类型</button>
             <button class="btn ghost" data-act="reveal">打开文件夹</button>
             <button class="btn ghost" data-act="copy">复制路径</button>
             <button class="btn ghost danger" data-act="delete">删除</button>
@@ -1255,6 +1364,7 @@ async function clipAction(id, act) {
   const clip = findClip(id)
   if (!clip) return
   if (act === 'play') return playClip(id)
+  if (act === 'edit') return openClipEdit(id)
   if (act === 'reveal') {
     try {
       await api('/clips/reveal', { method: 'POST', body: { id } })
@@ -1278,6 +1388,86 @@ async function clipAction(id, act) {
     try {
       await api('/clips/remove', { method: 'POST', body: { id, withFile: true } })
       toast('已删除片段')
+      await load({ silent: true })
+      render()
+    } catch (error) {
+      toast(error.message, 'err')
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ 片段信息 / 批量 */
+function openClipEdit(id) {
+  const clip = findClip(id)
+  if (!clip) return
+  state.editingClip = id
+  $('#ceEditTitle').value = clip.title || ''
+  const select = $('#ceEditType')
+  select.innerHTML = ['<option value="">未分类</option>']
+    .concat(clipTypesList().map((type) => `<option value="${esc(type)}">${esc(type)}</option>`))
+    .join('')
+  select.value = clip.type || ''
+  $('#ceEditTags').value = (clip.tags || []).join(', ')
+  $('#clipEditModal').hidden = false
+  document.body.style.overflow = 'hidden'
+}
+
+function closeClipEdit() {
+  $('#clipEditModal').hidden = true
+  state.editingClip = ''
+  document.body.style.overflow = ''
+}
+
+async function saveClipEdit() {
+  const id = state.editingClip
+  if (!id) return
+  try {
+    await api('/clips/update', {
+      method: 'POST',
+      body: {
+        id,
+        patch: {
+          title: $('#ceEditTitle').value.trim(),
+          type: $('#ceEditType').value,
+          tags: $('#ceEditTags').value,
+        },
+      },
+    })
+    closeClipEdit()
+    toast('已保存')
+    await load({ silent: true })
+    render()
+  } catch (error) {
+    toast(error.message, 'err')
+  }
+}
+
+async function bulkClips(action) {
+  const ids = [...(state.clipSel || [])]
+  if (!ids.length) return
+  if (action === 'type') {
+    const type = $('#clipsBulkType').value
+    if (!type) {
+      toast('先在上面选一个类型', 'err')
+      return
+    }
+    try {
+      await api('/clips/bulk', { method: 'POST', body: { ids, patch: { type } } })
+      toast(`已把 ${ids.length} 个片段设为「${type}」`)
+      state.clipSel = new Set()
+      await load({ silent: true })
+      render()
+    } catch (error) {
+      toast(error.message, 'err')
+    }
+    return
+  }
+  if (action === 'delete') {
+    if (!window.confirm(`删除选中的 ${ids.length} 个片段？片段文件会一起删掉（原录像不动）。`)) return
+    try {
+      await api('/clips/bulk', { method: 'POST', body: { ids, remove: true, withFile: true } })
+      toast(`已删除 ${ids.length} 个片段`)
+      state.clipSel = new Set()
       await load({ silent: true })
       render()
     } catch (error) {
@@ -1333,6 +1523,15 @@ function openClipEditor() {
   if (sub) sub.textContent = `${item.title || item.name}${item.meta?.duration ? ` · ${clock(item.meta.duration)}` : ''}`
   const title = $('#ceTitleInput')
   if (title) title.value = ''
+  const typeSelect = $('#ceType')
+  if (typeSelect) {
+    typeSelect.innerHTML = ['<option value="">未分类</option>']
+      .concat(clipTypesList().map((type) => `<option value="${esc(type)}">${esc(type)}</option>`))
+      .join('')
+    typeSelect.value = clipTypesList().includes(state.clipType) ? state.clipType : ''
+  }
+  const tagsInput = $('#ceTags')
+  if (tagsInput) tagsInput.value = ''
   const player = $('#cePlayer')
   player.src = mediaUrl(`${API}/video?id=${encodeURIComponent(item.id)}`)
   try {
@@ -1413,6 +1612,8 @@ async function ceAdd() {
         start: Number(ce.in) || 0,
         end: Number(ce.out) || 0,
         title: ($('#ceTitleInput').value || '').trim(),
+        type: $('#ceType').value || '',
+        tags: $('#ceTags').value || '',
       },
     })
     closeClipEditor()
@@ -1608,6 +1809,7 @@ function bind() {
       else if (target === 'deleteModal') closeDeleteModal()
       else if (target === 'clipModal') closeClipModal()
       else if (target === 'clipEditor') closeClipEditor()
+      else if (target === 'clipEditModal') closeClipEdit()
     }
   })
 
@@ -1756,6 +1958,25 @@ function bind() {
     if (!card || !act) return
     clipAction(card.dataset.id, act.dataset.act)
   }
+  $('#clipsGrid').addEventListener('change', (event) => {
+    const box = event.target.closest('[data-pick]')
+    if (!box) return
+    const id = box.dataset.pick
+    if (box.checked) state.clipSel.add(id)
+    else state.clipSel.delete(id)
+    renderClips()
+  })
+  $('#clipSearch').oninput = (event) => {
+    state.clipQuery = event.target.value
+    renderClips()
+  }
+  $('#clipsBulkApply').onclick = () => bulkClips('type')
+  $('#clipsBulkDelete').onclick = () => bulkClips('delete')
+  $('#clipsBulkClear').onclick = () => {
+    state.clipSel = new Set()
+    renderClips()
+  }
+  $('#ceEditSave').onclick = () => saveClipEdit()
   $('#clipReveal').onclick = () => {
     if (state.clipId) clipAction(state.clipId, 'reveal')
   }
@@ -1873,6 +2094,11 @@ function applyHash() {
   }
   if (hash === '#games') {
     state.tab = 'games'
+    render()
+    return
+  }
+  if (hash === '#clips') {
+    state.tab = 'clips'
     render()
     return
   }

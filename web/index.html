@@ -73,8 +73,18 @@
         <div class="clips-head">
           <h2>素材空间</h2>
           <span class="clips-count" id="clipsCount"></span>
+          <span class="spacer"></span>
+          <input id="clipSearch" class="browse-search" placeholder="搜标题 / 标签 / 来源" autocomplete="off" />
         </div>
-        <p class="hint">从「待处理录像 / 游戏录像」里打开一个视频，按 I 设入点、O 设出点，再点「加入素材空间」，就会用 ffmpeg 无损切一段出来（不重编码、不动原片）。</p>
+        <div class="filters" id="clipGameChips"></div>
+        <div class="filters" id="clipTypeChips" style="margin-top: 8px"></div>
+        <div class="clips-bulk" id="clipsBulk" hidden>
+          <span id="clipsBulkText">已选 0 个</span>
+          <select id="clipsBulkType" class="mini"></select>
+          <button class="btn" id="clipsBulkApply">改类型</button>
+          <button class="btn ghost danger" id="clipsBulkDelete">删除片段</button>
+          <button class="btn ghost" id="clipsBulkClear">取消选择</button>
+        </div>
         <div class="clips-grid" id="clipsGrid"></div>
         <div class="clips-empty" id="clipsEmpty" hidden>还没有片段。</div>
       </section>
@@ -314,10 +324,38 @@
           <button class="btn ghost" id="ceClear">清空</button>
         </div>
         <input id="ceTitleInput" class="clip-title" placeholder="片段标题（可留空，自动用文件名+时间）" />
+        <div class="ce-row">
+          <select id="ceType" class="mini" style="min-width: 118px" title="素材类型"></select>
+          <input id="ceTags" class="clip-title" placeholder="标签（逗号隔开，例如：狙神, 残局）" />
+        </div>
         <div class="ce-foot">
           <button class="btn primary" id="ceAdd">加入素材空间</button>
           <button class="btn ghost" data-close="clipEditor">取消</button>
           <span class="ce-tip">无损切（-c copy），会吸附到关键帧，实际长度以切出来的为准</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal" id="clipEditModal" hidden>
+      <div class="modal-backdrop" data-close="clipEditModal"></div>
+      <div class="game-edit confirm" style="width: min(430px, 100%)">
+        <button class="close" data-close="clipEditModal" aria-label="关闭">✕</button>
+        <h2>片段信息</h2>
+        <label class="field">
+          <span>标题</span>
+          <input id="ceEditTitle" />
+        </label>
+        <label class="field">
+          <span>素材类型</span>
+          <select id="ceEditType" class="mini wide"></select>
+        </label>
+        <label class="field">
+          <span>标签（逗号隔开）</span>
+          <input id="ceEditTags" placeholder="例如：狙神, 残局" />
+        </label>
+        <div class="info-actions" style="justify-content: flex-start">
+          <button class="btn primary" id="ceEditSave">保存</button>
+          <button class="btn ghost" data-close="clipEditModal">取消</button>
         </div>
       </div>
     </div>
