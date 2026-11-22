@@ -43,7 +43,8 @@ body {
 }
 
 .app {
-  max-width: 1480px;
+  /* 不再锁 1480：DSH 全屏 / 宽屏时应该铺满容器 */
+  max-width: none;
   margin: 0 auto;
   padding: 22px 28px 0;
 }
