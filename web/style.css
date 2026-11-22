@@ -2072,21 +2072,23 @@ select.chip {
 /* ---------------------------------------------------------------- 最新录像 */
 .latest-view {
   padding: 20px 26px 50px;
+  max-width: 1680px;
+  margin: 0 auto;
 }
 
 .latest-card {
-  display: flex;
-  gap: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: 22px;
   align-items: stretch;
-  flex-wrap: wrap;
 }
 
 .latest-cover {
   position: relative;
-  flex: 1 1 620px;
+  width: 100%;
   min-width: 0;
   aspect-ratio: 16 / 9;
-  max-height: 56vh;
+  max-height: 62vh;
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -2122,13 +2124,15 @@ select.chip {
 }
 
 .latest-body {
-  flex: 1 1 320px;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   justify-content: center;
-  padding: 4px 2px;
+  padding: 22px 22px 24px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
 }
 
 .latest-kicker {
@@ -2141,7 +2145,7 @@ select.chip {
 
 .latest-body h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: clamp(18px, 1.35vw, 26px);
   line-height: 1.35;
   word-break: break-word;
 }
@@ -2167,6 +2171,21 @@ select.chip {
   gap: 8px;
   flex-wrap: wrap;
   margin-top: 6px;
+}
+
+.latest-actions .btn {
+  padding: 8px 14px;
+  font-size: 12.5px;
+}
+
+/* 窄一些就改成上下排：封面在上、信息卡在下 */
+@media (max-width: 900px) {
+  .latest-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .latest-view {
+    max-width: none;
+  }
 }
 
 .latest-empty {
