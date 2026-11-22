@@ -35,8 +35,6 @@ const state = {
   deleting: '',
   clips: [],
   clipId: '',
-  clipIn: 0,
-  clipOut: 0,
 }
 
 /* ------------------------------------------------------------------ 工具 */
@@ -1085,7 +1083,6 @@ function refreshDetail(id) {
   const src = mediaUrl(`${API}/video?id=${encodeURIComponent(id)}`)
   if (player.dataset.id !== id) {
     player.dataset.id = id
-    resetClipMarks()
     player.src = src
     $('#playerHint').hidden = true
     player.onerror = () => {
@@ -1289,60 +1286,139 @@ async function clipAction(id, act) {
   }
 }
 
-/* ------------------------------------------------------------------ 详情里的剪辑 */
-function clipLenText() {
-  const from = Number(state.clipIn) || 0
-  const to = Number(state.clipOut) || 0
-  if (!(to > from)) return '—'
-  return `${clock(from)} – ${clock(to)} · ${clock(to - from)}`
+/* ------------------------------------------------------------------ 素材剪辑面板 */
+const ce = { id: '', duration: 0, in: 0, out: 0, rangePlaying: false }
+
+function cePercent(seconds) {
+  const total = ce.duration || 0
+  if (!total) return 0
+  return Math.min(100, Math.max(0, ((Number(seconds) || 0) / total) * 100))
 }
 
-function markClip(which) {
-  const player = $('#player')
-  if (!player) return
+function cePaint() {
+  const player = $('#cePlayer')
+  const from = Number(ce.in) || 0
+  const to = Number(ce.out) || 0
+  const a = cePercent(from)
+  const b = cePercent(to)
+  const sel = $('#ceSelection')
+  if (sel) {
+    sel.style.left = `${Math.min(a, b)}%`
+    sel.style.width = `${Math.abs(b - a)}%`
+    sel.classList.toggle('empty', !(to > from))
+  }
+  const inHandle = $('#ceInHandle')
+  const outHandle = $('#ceOutHandle')
+  if (inHandle) inHandle.style.left = `${a}%`
+  if (outHandle) outHandle.style.left = `${b}%`
+  const head = $('#cePlayhead')
+  if (head && player) head.style.left = `${cePercent(player.currentTime)}%`
+  const inText = $('#ceInText')
+  const outText = $('#ceOutText')
+  const lenText = $('#ceLen')
+  if (inText) inText.textContent = ce.duration > 0 || from > 0 ? clock(from) : '—'
+  if (outText) outText.textContent = to > 0 ? clock(to) : '—'
+  if (lenText) lenText.textContent = to > from ? clock(to - from) : '—'
+}
+
+function openClipEditor() {
+  const item = state.videos.find((entry) => entry.id === state.selected)
+  if (!item) return
+  ce.id = item.id
+  ce.duration = Number(item.meta?.duration) || 0
+  ce.in = 0
+  ce.out = 0
+  ce.rangePlaying = false
+  const sub = $('#ceSub')
+  if (sub) sub.textContent = `${item.title || item.name}${item.meta?.duration ? ` · ${clock(item.meta.duration)}` : ''}`
+  const title = $('#ceTitleInput')
+  if (title) title.value = ''
+  const player = $('#cePlayer')
+  player.src = mediaUrl(`${API}/video?id=${encodeURIComponent(item.id)}`)
+  try {
+    player.currentTime = 0
+  } catch {
+    /* ignore */
+  }
+  $('#clipEditor').hidden = false
+  document.body.style.overflow = 'hidden'
+  cePaint()
+}
+
+function closeClipEditor() {
+  $('#clipEditor').hidden = true
+  const player = $('#cePlayer')
+  player.pause()
+  player.removeAttribute('src')
+  player.load()
+  ce.id = ''
+  ce.in = 0
+  ce.out = 0
+  ce.rangePlaying = false
+  document.body.style.overflow = ''
+}
+
+function ceTimeFromEvent(event) {
+  const bar = $('#ceTimeline')
+  const rect = bar.getBoundingClientRect()
+  const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+  return ratio * (ce.duration || 0)
+}
+
+function ceMark(which) {
+  const player = $('#cePlayer')
   const at = Math.max(0, Number(player.currentTime) || 0)
   if (which === 'in') {
-    state.clipIn = at
-    if (state.clipOut && state.clipOut <= at) state.clipOut = 0
+    ce.in = at
+    if (ce.out && ce.out <= at) ce.out = 0
   } else {
-    if (state.clipIn && at <= state.clipIn) {
+    if (ce.in && at <= ce.in) {
       toast('出点要在入点后面', 'err')
       return
     }
-    state.clipOut = at
+    ce.out = at
   }
-  $('#dClipLen').textContent = clipLenText()
+  cePaint()
 }
 
-function resetClipMarks() {
-  state.clipIn = 0
-  state.clipOut = 0
-  const len = $('#dClipLen')
-  if (len) len.textContent = '—'
-  const title = $('#dClipTitle')
-  if (title) title.value = ''
-}
-
-async function addClip() {
-  if (!state.selected) return
-  const from = Number(state.clipIn) || 0
-  const to = Number(state.clipOut) || 0
-  if (!(to > from)) {
-    toast('先播放到位置，按 I 设入点、O 设出点', 'err')
+function cePlayRange() {
+  const player = $('#cePlayer')
+  if (!(ce.out > ce.in)) {
+    toast('先设入点和出点', 'err')
     return
   }
-  const button = $('#dClipAdd')
-  button.disabled = true
+  ce.rangePlaying = true
+  player.currentTime = ce.in
+  player.play().catch(() => {})
+}
+
+async function ceAdd() {
+  if (!(ce.out > ce.in)) {
+    toast('先设入点和出点（I / O）', 'err')
+    return
+  }
+  if (ce.duration > 1 && ce.in < 0.05 && ce.out > ce.duration - 0.05) {
+    toast('现在选的是整段，拖一下两端（或按 I / O）再切', 'err')
+    return
+  }
+  const button = $('#ceAdd')
   const label = button.textContent
+  button.disabled = true
   button.textContent = '切片中…'
   try {
     await api('/clips/create', {
       method: 'POST',
-      body: { videoId: state.selected, start: from, end: to, title: ($('#dClipTitle').value || '').trim() },
+      body: {
+        videoId: ce.id,
+        start: Number(ce.in) || 0,
+        end: Number(ce.out) || 0,
+        title: ($('#ceTitleInput').value || '').trim(),
+      },
     })
-    toast('切片完成，去「素材空间」看看')
-    resetClipMarks()
+    closeClipEditor()
+    toast('切片完成，已放进素材空间')
     await load({ silent: true })
+    state.tab = 'clips'
     render()
   } catch (error) {
     toast(error.message, 'err')
@@ -1531,6 +1607,7 @@ function bind() {
       else if (target === 'catModal') closeCategoryModal()
       else if (target === 'deleteModal') closeDeleteModal()
       else if (target === 'clipModal') closeClipModal()
+      else if (target === 'clipEditor') closeClipEditor()
     }
   })
 
@@ -1595,10 +1672,84 @@ function bind() {
       toast(error.message, 'err')
     }
   }
-  $('#dMarkIn').onclick = () => markClip('in')
-  $('#dMarkOut').onclick = () => markClip('out')
-  $('#dMarkClear').onclick = () => resetClipMarks()
-  $('#dClipAdd').onclick = () => addClip()
+  $('#dClipEditor').onclick = () => openClipEditor()
+  $('#ceMarkIn').onclick = () => ceMark('in')
+  $('#ceMarkOut').onclick = () => ceMark('out')
+  $('#cePlayRange').onclick = () => cePlayRange()
+  $('#ceClear').onclick = () => {
+    ce.in = 0
+    ce.out = ce.duration
+    ce.rangePlaying = false
+    cePaint()
+  }
+  $('#ceAdd').onclick = () => ceAdd()
+  $('#cePlayer').addEventListener('timeupdate', () => {
+    if (ce.rangePlaying && ce.out > ce.in && $('#cePlayer').currentTime >= ce.out) {
+      $('#cePlayer').pause()
+      ce.rangePlaying = false
+    }
+    cePaint()
+  })
+  $('#cePlayer').addEventListener('loadedmetadata', () => {
+    const player = $('#cePlayer')
+    if (Number.isFinite(player.duration) && player.duration > 0) ce.duration = player.duration
+    // 默认把整段选上，用户拖两端往里收
+    if (!(ce.out > ce.in)) ce.out = ce.duration
+    cePaint()
+  })
+  const ceBar = $('#ceTimeline')
+  let ceDragging = ''
+  ceBar.addEventListener('pointerdown', (event) => {
+    if (!ce.duration) return
+    const handle = event.target.closest('.ce-handle')
+    if (handle) {
+      ceDragging = handle.dataset.handle
+      try {
+        ceBar.setPointerCapture(event.pointerId)
+      } catch {
+        /* ignore */
+      }
+      return
+    }
+    const player = $('#cePlayer')
+    player.currentTime = ceTimeFromEvent(event)
+    cePaint()
+  })
+  ceBar.addEventListener('pointermove', (event) => {
+    if (!ceDragging) return
+    const at = ceTimeFromEvent(event)
+    if (ceDragging === 'in') ce.in = Math.min(at, ce.out > 0 ? ce.out - 0.2 : at)
+    else ce.out = Math.max(at, ce.in + 0.2)
+    cePaint()
+  })
+  const ceStopDrag = (event) => {
+    if (!ceDragging) return
+    ceDragging = ''
+    try {
+      ceBar.releasePointerCapture(event.pointerId)
+    } catch {
+      /* ignore */
+    }
+  }
+  ceBar.addEventListener('pointerup', ceStopDrag)
+  ceBar.addEventListener('pointercancel', ceStopDrag)
+  document.addEventListener('keydown', (event) => {
+    if ($('#clipEditor').hidden) return
+    const tag = String(event.target?.tagName || '').toLowerCase()
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return
+    if (event.key === 'i' || event.key === 'I') {
+      event.preventDefault()
+      ceMark('in')
+    } else if (event.key === 'o' || event.key === 'O') {
+      event.preventDefault()
+      ceMark('out')
+    } else if (event.code === 'Space') {
+      event.preventDefault()
+      const player = $('#cePlayer')
+      if (player.paused) player.play().catch(() => {})
+      else player.pause()
+    }
+  })
   $('#clipsGrid').onclick = (event) => {
     const card = event.target.closest('.clip-card')
     const act = event.target.closest('[data-act]')
@@ -1616,18 +1767,6 @@ function bind() {
     closeClipModal()
     if (id) clipAction(id, 'delete')
   }
-  document.addEventListener('keydown', (event) => {
-    if ($('#detail').hidden) return
-    const tag = String(event.target?.tagName || '').toLowerCase()
-    if (tag === 'input' || tag === 'textarea' || tag === 'select') return
-    if (event.key === 'i' || event.key === 'I') {
-      event.preventDefault()
-      markClip('in')
-    } else if (event.key === 'o' || event.key === 'O') {
-      event.preventDefault()
-      markClip('out')
-    }
-  })
   $('#dDelete').onclick = () => openDeleteModal(state.selected)
   $('#delRecordOnly').onclick = () => removeVideo(false)
   $('#delWithFile').onclick = () => removeVideo(true)
@@ -1746,6 +1885,15 @@ function applyHash() {
   if (gameMatch) {
     const id = decodeURIComponent(gameMatch[1])
     if ((state.games || []).some((item) => item.id === id)) openGameModal(id)
+    return
+  }
+  const clipMatch = hash.match(/^#clip\/(.+)$/)
+  if (clipMatch) {
+    const id = decodeURIComponent(clipMatch[1])
+    if (state.videos.some((item) => item.id === id)) {
+      openDetail(id)
+      setTimeout(() => openClipEditor(), 80)
+    }
     return
   }
   const match = hash.match(/^#v\/(.+)$/)

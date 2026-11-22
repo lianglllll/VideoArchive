@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   --bg: #0a0a0f;
   --bg-soft: #101017;
   --panel: #14141d;
@@ -1721,32 +1721,9 @@ select.chip {
   font-size: 13px;
 }
 
-.clip-box {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 4px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
 
-.clip-box-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  font-size: 12px;
-  color: var(--sub);
-}
 
-.clip-len {
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-}
 
-.clip-row {
-  display: flex;
-  gap: 8px;
-}
 
 .clip-title {
   width: 100%;
@@ -1792,5 +1769,160 @@ select.chip {
 
 .clip-meta {
   font-size: 12px;
+  color: var(--faint);
+}
+
+/* ---------------------------------------------------------------- 素材剪辑面板 */
+.ce {
+  position: relative;
+  width: min(980px, 94vw);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 22px 22px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+.ce-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.ce-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.ce-sub {
+  color: var(--faint);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ce video {
+  width: 100%;
+  max-height: min(58vh, 560px);
+  background: #000;
+  border-radius: 10px;
+}
+
+.ce-timeline {
+  position: relative;
+  height: 34px;
+  margin: 6px 10px 0;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.ce-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 6px;
+  transform: translateY(-50%);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+
+.ce-selection {
+  position: absolute;
+  top: 50%;
+  height: 6px;
+  transform: translateY(-50%);
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  border-radius: 3px;
+  opacity: 0.9;
+}
+
+.ce-selection.empty {
+  opacity: 0;
+}
+
+.ce-playhead {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+  opacity: 0.75;
+  border-radius: 1px;
+}
+
+.ce-handle {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 22px;
+  margin-left: -8px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 11px;
+  cursor: ew-resize;
+  user-select: none;
+  padding: 0;
+}
+
+.ce-handle:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ce-handle.in {
+  background: var(--accent);
+  color: #08111f;
+  border-color: transparent;
+}
+
+.ce-handle.out {
+  background: var(--accent-2);
+  color: #0b0b14;
+  border-color: transparent;
+}
+
+.ce-times {
+  display: flex;
+  gap: 18px;
+  font-size: 12px;
+  color: var(--sub);
+}
+
+.ce-times b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.ce-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ce-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ce-tip {
+  font-size: 11px;
   color: var(--faint);
 }
