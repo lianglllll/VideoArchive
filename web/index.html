@@ -135,7 +135,15 @@
     <div class="modal" id="detail" hidden>
       <div class="modal-backdrop" data-close="detail"></div>
       <div class="detail">
-        <button class="close" data-close="detail" aria-label="关闭">✕</button>
+        <div class="detail-topbar">
+          <button class="btn ghost icon-btn" id="dRefresh" title="重新读取时长、分辨率和封面" aria-label="重新读取">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M20 11a8 8 0 1 0-2.3 6.3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+              <path d="M20 4.5V11h-6.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <button class="close" data-close="detail" aria-label="关闭">✕</button>
+        </div>
         <div class="player-col">
           <div class="player-wrap">
             <video id="player" controls playsinline preload="metadata"></video>
@@ -169,12 +177,6 @@
               素材剪辑
             </button>
             <button class="btn primary" id="dSave">保存修改</button>
-            <button class="btn ghost icon-btn" id="dRefresh" title="重新读取时长、分辨率和封面" aria-label="重新读取">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M20 11a8 8 0 1 0-2.3 6.3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
-                <path d="M20 4.5V11h-6.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            </button>
             <button class="btn ghost icon-btn" id="dReveal" title="在资源管理器里打开" aria-label="打开文件夹">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path d="M3.6 7.4A1.9 1.9 0 0 1 5.5 5.5h3.2l1.7 2.1h6.9a1.9 1.9 0 0 1 1.9 1.9v6.9a1.9 1.9 0 0 1-1.9 1.9H5.5a1.9 1.9 0 0 1-1.9-1.9z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />

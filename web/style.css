@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   --bg: #0a0a0f;
   --bg-soft: #101017;
   --panel: #14141d;
@@ -1040,11 +1040,14 @@ select.chip {
   flex: 1;
   min-height: 0;
   display: grid;
+  /* 关键：不加这行，视频的固有宽度（如 1280）会把 grid 列撑开，窄容器里直接把面板顶破 */
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
 }
 
 .player-wrap video {
   width: 100%;
+  max-width: 100%;
   max-height: calc(100vh - 190px);
   display: block;
   background: #000;
@@ -1491,14 +1494,35 @@ select.chip {
     padding: 16px 14px 0;
   }
   .detail {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     overflow-y: auto;
+    width: 100%;
+    max-width: 100%;
+  }
+  .detail .player-col,
+  .detail .info-col {
+    min-width: 0;
   }
   .player-wrap video {
     max-height: 42vh;
   }
   .search input {
     width: 150px;
+  }
+}
+
+/* 很窄（DSH 侧栏）时：两个文字按钮各占一行，图标按钮跟在后面 */
+@media (max-width: 520px) {
+  .info-actions #dClipEditor,
+  .info-actions #dSave {
+    flex: 1 1 100%;
+  }
+  .info-actions {
+    justify-content: flex-start;
+  }
+  .detail-topbar {
+    top: 8px;
+    right: 8px;
   }
 }
 
@@ -1995,4 +2019,52 @@ select.chip {
   flex-wrap: wrap;
   gap: 5px;
   margin-top: 2px;
+}
+/* 详情面板右上角：刷新 + 关闭 */
+.detail-topbar {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 4;
+}
+
+.detail-topbar .close {
+  position: static;
+  top: auto;
+  right: auto;
+}
+
+/* 操作行：两个文字按钮平分宽度，图标按钮不参与拉伸 */
+.info-actions #dClipEditor,
+.info-actions #dSave {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.info-actions .icon-btn {
+  flex: 0 0 auto;
+}
+/* 窄容器（DSH 侧栏）里别让面板被内容撑破：grid 子项默认 min-width:auto 会导致横向溢出 */
+.modal > .detail,
+.modal > .ce,
+.modal > .clip-player,
+.modal > .game-edit {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 520px) {
+  .modal {
+    padding: 12px;
+  }
+  .detail-topbar {
+    top: 8px;
+    right: 8px;
+  }
 }
