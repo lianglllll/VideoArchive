@@ -478,24 +478,36 @@ function cardHtml(item) {
   </article>`
 }
 
-/* ------------------------------------------------------------------ 最新录像 */
+/* ------------------------------------------------------------------ 最新待处理录像 */
+/** 待处理里最新的一条（填过标题/游戏/摘要的就不算待处理了） */
+function latestPendingVideo() {
+  return filtered().find((item) => !isProcessed(item)) || null
+}
+
 function renderLatest() {
   const box = $('#latestHero')
   const host = $('#latestEmbedded')
-  const item = filtered()[0]
+  const item = latestPendingVideo()
   if (!item) {
     if (state.embedded || state.selected) closeDetail()
     if (host) host.hidden = true
     box.hidden = false
+    const hasVideos = (state.videos || []).length > 0
     box.innerHTML = `<div class="latest-empty">
-      <h2>还没有录像</h2>
-      <p>把录像放进设置里的录像文件夹，再打开这个页面就会自动收进来。</p>
-      <div class="row"><button class="btn primary" id="latestGoSettings">去设置</button></div>
+      <h2>${hasVideos ? '没有待处理的录像了' : '还没有录像'}</h2>
+      <p>${
+        hasVideos
+          ? '都填过信息、收进「游戏录像」里了。新录的会自动出现在这里。'
+          : '把录像放进设置里的录像文件夹，再打开这个页面就会自动收进来。'
+      }</p>
+      <div class="row">
+        <button class="btn primary" id="latestGoVideos">${hasVideos ? '去看看游戏录像' : '去设置'}</button>
+      </div>
     </div>`
-    const go = $('#latestGoSettings')
+    const go = $('#latestGoVideos')
     if (go) {
       go.onclick = () => {
-        state.tab = 'settings'
+        state.tab = hasVideos ? 'browse' : 'settings'
         render()
       }
     }
