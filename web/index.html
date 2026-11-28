@@ -115,6 +115,12 @@
             <input id="cfgTagPresets" class="grow" placeholder="用逗号隔开，例如：高光, 翻车, 教学" />
             <button class="btn" id="btnSaveTagPresets">保存</button>
           </div>
+          <div class="row" style="margin-top: 10px">
+            <button class="btn" id="btnClearTagCache">清理标签缓存</button>
+            <button class="btn ghost" id="btnRestoreTagCache">恢复被清理的</button>
+            <span class="hint" id="tagCacheHint" style="margin: 0"></span>
+          </div>
+          <p class="hint">「清理」只是把从录像/片段里收集到的历史标签从推荐栏里去掉（可以恢复），不会改变任何已经填好的标签。</p>
         </section>
 
         <section class="block">

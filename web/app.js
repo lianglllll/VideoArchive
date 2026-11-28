@@ -139,7 +139,7 @@ async function load({ silent = false } = {}) {
     state.stats = videos.stats || live.stats || {}
     state.live = live
     state.clips = clips.clips || []
-    state.tags = { presets: tags.presets || [], used: tags.used || [] }
+    state.tags = { presets: tags.presets || [], used: tags.used || [], muted: tags.muted || [] }
     for (const editor of Object.values(tagEditors)) editor?.refreshSuggest()
     state.clipTypes = Array.isArray(live.config?.clipTypes) ? live.config.clipTypes : []
     try {
@@ -1858,6 +1858,8 @@ function renderSettings() {
   folderBox.title = folder ? `${folder}（点一下换）` : '点一下选一个录像文件夹'
   $('#cfgScanDeep').checked = config.scanDeep === true
   $('#cfgTagPresets').value = Array.isArray(config.tagPresets) ? config.tagPresets.join(', ') : ''
+  const mutedCount = Array.isArray(state.tags?.muted) ? state.tags.muted.length : 0
+  $('#tagCacheHint').textContent = mutedCount ? `已清理 ${mutedCount} 个历史标签` : ''
   renderDeps()
 }
 
@@ -2252,6 +2254,43 @@ function bind() {
     } finally {
       button.disabled = false
       button.textContent = label
+    }
+  }
+
+  $('#btnClearTagCache').onclick = async () => {
+    const used = (state.tags?.used || []).map((item) => item.tag)
+    if (!used.length) {
+      toast('没有需要清理的历史标签')
+      return
+    }
+    if (
+      !window.confirm(
+        `清理 ${used.length} 个从录像/片段收集来的推荐标签？\n\n只影响「推荐标签」那一排，已经填在视频和片段上的标签不会变，随时可以点「恢复被清理的」找回。`,
+      )
+    ) {
+      return
+    }
+    try {
+      await patchConfig({ tagMuted: used })
+      toast(`已清理 ${used.length} 个历史标签`)
+      for (const editor of Object.values(tagEditors)) editor?.refreshSuggest()
+    } catch (error) {
+      toast(error.message, 'err')
+    }
+  }
+
+  $('#btnRestoreTagCache').onclick = async () => {
+    const muted = state.tags?.muted || []
+    if (!muted.length) {
+      toast('没有需要恢复的标签')
+      return
+    }
+    try {
+      await patchConfig({ tagMuted: [] })
+      toast(`已恢复 ${muted.length} 个标签的推荐`)
+      for (const editor of Object.values(tagEditors)) editor?.refreshSuggest()
+    } catch (error) {
+      toast(error.message, 'err')
     }
   }
 
