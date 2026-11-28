@@ -1,4 +1,4 @@
-﻿const API = '/video-archive/api'
+const API = '/video-archive/api'
 // 后端 lib/http.js 里的 API_VERSION 必须和这个一致；不一致说明前端是新的、后端还是旧的
 const REQUIRED_API = 2
 const $ = (selector) => document.querySelector(selector)
@@ -1451,7 +1451,7 @@ function makeTagEditor({ chips, input, count, hidden, suggest, max = 10 }) {
     }
     if (countEl) {
       const left = Math.max(0, max - box.tags.length)
-      countEl.textContent = left > 0 ? `还可以添加 ${left} 个标签` : '已达上限'
+      countEl.textContent = left > 0 ? `还可以添加 ${left} 个标签` : '已达上限（点标签上的 × 可删）'
     }
   }
 
@@ -1504,7 +1504,7 @@ function makeTagEditor({ chips, input, count, hidden, suggest, max = 10 }) {
     if (!tag) return
     if (box.tags.includes(tag)) return
     if (box.tags.length >= max) {
-      toast(`最多 ${max} 个标签`, 'err')
+      toast(`最多 ${max} 个标签，点标签上的 × 先删一个`, 'err')
       return
     }
     box.tags.push(tag)

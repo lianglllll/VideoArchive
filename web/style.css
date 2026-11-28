@@ -2270,18 +2270,24 @@ select.chip {
 }
 
 .te-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  margin-left: 2px;
   border: 0;
-  background: transparent;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.16);
   color: inherit;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1;
-  padding: 0 3px;
-  opacity: 0.75;
+  padding: 0;
 }
 
 .te-remove:hover {
-  opacity: 1;
+  background: rgba(0, 0, 0, 0.34);
 }
 
 /* 选择器要压过 .field input，否则会被套上一个输入框边框 */
