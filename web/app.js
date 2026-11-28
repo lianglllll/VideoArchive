@@ -36,6 +36,7 @@ const state = {
   deleting: '',
   clips: [],
   clipId: '',
+  tags: { presets: [], used: [] },
   clipTypes: [],
   clipGame: '',
   clipType: '',
@@ -128,11 +129,17 @@ async function api(path, options = {}) {
 /* ------------------------------------------------------------------ 加载 */
 async function load({ silent = false } = {}) {
   try {
-    const [videos, live, clips] = await Promise.all([api('/videos'), api('/state'), api('/clips').catch(() => ({ clips: [] }))])
+    const [videos, live, clips, tags] = await Promise.all([
+      api('/videos'),
+      api('/state'),
+      api('/clips').catch(() => ({ clips: [] })),
+      api('/tags').catch(() => ({ presets: [], used: [] })),
+    ])
     state.videos = videos.videos || []
     state.stats = videos.stats || live.stats || {}
     state.live = live
     state.clips = clips.clips || []
+    state.tags = { presets: tags.presets || [], used: tags.used || [] }
     state.clipTypes = Array.isArray(live.config?.clipTypes) ? live.config.clipTypes : []
     try {
       const view = await api('/games')
@@ -1179,6 +1186,7 @@ function refreshDetail(id) {
     $('#dTitle').value = item.user?.title || item.name
     $('#dSummary').value = item.user?.summary ?? ''
     $('#dTags').value = (item.user?.tags || []).join(', ')
+    paintTagChips('#dTagPresets', $('#dTags'))
   }
 
   const duration = Number(item.meta?.duration) || 0
@@ -1401,6 +1409,60 @@ async function copyText(text) {
   if (!ok) throw new Error('复制失败')
 }
 
+/* ------------------------------------------------------------------ 标签池 */
+function splitTags(value) {
+  return String(value || '')
+    .split(/[,，、]/)
+    .map((tag) => tag.trim())
+    .filter(Boolean)
+}
+
+/** 预设标签 + 库里已用过的标签，去重后给标签栏用 */
+function tagPool() {
+  const out = []
+  const push = (tag) => {
+    const key = String(tag || '').trim()
+    if (key && !out.includes(key)) out.push(key)
+  }
+  for (const tag of state.tags?.presets || []) push(tag)
+  for (const item of state.tags?.used || []) push(item.tag)
+  return out.slice(0, 60)
+}
+
+function paintTagChips(container, input) {
+  const box = typeof container === 'string' ? $(container) : container
+  if (!box || !input) return
+  const pool = tagPool()
+  if (!pool.length) {
+    box.hidden = true
+    box.innerHTML = ''
+    return
+  }
+  const chosen = new Set(splitTags(input.value))
+  box.hidden = false
+  box.innerHTML = pool
+    .map(
+      (tag) =>
+        `<button type="button" class="tag-chip ${chosen.has(tag) ? 'on' : ''}" data-tag="${esc(tag)}">${esc(tag)}</button>`,
+    )
+    .join('')
+  box.querySelectorAll('[data-tag]').forEach((button) => {
+    button.onclick = () => {
+      const tag = button.dataset.tag
+      const list = splitTags(input.value)
+      const index = list.indexOf(tag)
+      if (index >= 0) list.splice(index, 1)
+      else if (list.length >= 10) {
+        toast('最多 10 个标签', 'err')
+        return
+      } else list.push(tag)
+      input.value = list.join(', ')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      paintTagChips(box, input)
+    }
+  })
+}
+
 function playClip(id) {
   const clip = findClip(id)
   if (!clip) return
@@ -1471,6 +1533,7 @@ function openClipEdit(id) {
     .join('')
   select.value = clip.type || ''
   $('#ceEditTags').value = (clip.tags || []).join(', ')
+  paintTagChips('#ceEditTagPresets', $('#ceEditTags'))
   $('#clipEditModal').hidden = false
   document.body.style.overflow = 'hidden'
 }
@@ -1594,7 +1657,10 @@ function openClipEditor() {
     typeSelect.value = clipTypesList().includes(state.clipType) ? state.clipType : ''
   }
   const tagsInput = $('#ceTags')
-  if (tagsInput) tagsInput.value = ''
+  if (tagsInput) {
+    tagsInput.value = ''
+    paintTagChips('#ceTagPresets', tagsInput)
+  }
   const player = $('#cePlayer')
   player.src = mediaUrl(`${API}/video?id=${encodeURIComponent(item.id)}`)
   try {
@@ -1701,6 +1767,7 @@ function renderSettings() {
   folderBox.classList.toggle('empty', !folder)
   folderBox.title = folder ? `${folder}（点一下换）` : '点一下选一个录像文件夹'
   $('#cfgScanDeep').checked = config.scanDeep === true
+  $('#cfgTagPresets').value = Array.isArray(config.tagPresets) ? config.tagPresets.join(', ') : ''
   renderDeps()
 }
 
@@ -2060,6 +2127,25 @@ function bind() {
   ;['#dTitle', '#dSummary', '#dTags', '#dGame'].forEach((selector) => {
     $(selector).addEventListener('input', markDirty)
   })
+  $('#dTags').addEventListener('input', () => paintTagChips('#dTagPresets', $('#dTags')))
+  $('#ceTags').addEventListener('input', () => paintTagChips('#ceTagPresets', $('#ceTags')))
+  $('#ceEditTags').addEventListener('input', () => paintTagChips('#ceEditTagPresets', $('#ceEditTags')))
+  $('#btnSaveTagPresets').onclick = async () => {
+    const button = $('#btnSaveTagPresets')
+    button.disabled = true
+    const label = button.textContent
+    button.textContent = '保存中…'
+    try {
+      await patchConfig({ tagPresets: $('#cfgTagPresets').value })
+      toast('常用标签已保存')
+      paintTagChips('#dTagPresets', $('#dTags'))
+    } catch (error) {
+      toast(error.message, 'err')
+    } finally {
+      button.disabled = false
+      button.textContent = label
+    }
+  }
 
   $('#btnRescan').onclick = () => runScanFolder(true)
   $('#btnRetryStorage').onclick = () => retryStorage()
