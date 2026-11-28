@@ -1909,7 +1909,7 @@ async function runScanFolder(manual) {
     return
   }
   try {
-    const result = await api('/scan-folder', { method: 'POST', body: {} })
+    const result = await api('/scan-folder', { method: 'POST', body: { force: manual === true } })
     if (result.added) {
       toast(`收了 ${result.added} 个新录像`)
       startPolling()
