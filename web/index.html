@@ -178,11 +178,16 @@
             <span>摘要</span>
             <textarea id="dSummary" rows="5" placeholder="这段录像里发生了什么"></textarea>
           </label>
-          <label class="field">
+          <div class="field">
             <span>标签</span>
-            <input id="dTags" placeholder="用逗号隔开，例如：开放世界, 翻车, 速通" />
-          </label>
-          <div class="tag-presets" id="dTagPresets" hidden></div>
+            <div class="tag-editor">
+              <div class="te-chips" id="dTagsChips"></div>
+              <input id="dTagsInput" class="te-input" placeholder="按回车创建标签" autocomplete="off" />
+              <span class="te-count" id="dTagsCount"></span>
+            </div>
+            <input type="hidden" id="dTags" />
+          </div>
+          <div class="tag-suggest" id="dTagSuggest" hidden></div>
           <div class="info-actions">
             <button class="btn" id="dClipEditor">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="vertical-align:-2px;margin-right:5px">
@@ -344,9 +349,14 @@
         <input id="ceTitleInput" class="clip-title" placeholder="片段标题（可留空，自动用文件名+时间）" />
         <div class="ce-row">
           <select id="ceType" class="mini" style="min-width: 118px" title="素材类型"></select>
-          <input id="ceTags" class="clip-title" placeholder="标签（逗号隔开，例如：狙神, 残局）" />
         </div>
-        <div class="tag-presets" id="ceTagPresets" hidden></div>
+        <div class="tag-editor">
+          <div class="te-chips" id="ceTagsChips"></div>
+          <input id="ceTagsInput" class="te-input" placeholder="按回车创建标签" autocomplete="off" />
+          <span class="te-count" id="ceTagsCount"></span>
+        </div>
+        <input type="hidden" id="ceTags" />
+        <div class="tag-suggest" id="ceTagSuggest" hidden></div>
         <div class="ce-foot">
           <button class="btn primary" id="ceAdd">加入素材空间</button>
           <button class="btn ghost" data-close="clipEditor">取消</button>
@@ -368,11 +378,16 @@
           <span>素材类型</span>
           <select id="ceEditType" class="mini wide"></select>
         </label>
-        <label class="field">
-          <span>标签（逗号隔开）</span>
-          <input id="ceEditTags" placeholder="例如：狙神, 残局" />
-        </label>
-        <div class="tag-presets" id="ceEditTagPresets" hidden></div>
+        <div class="field">
+          <span>标签</span>
+          <div class="tag-editor">
+            <div class="te-chips" id="ceEditTagsChips"></div>
+            <input id="ceEditTagsInput" class="te-input" placeholder="按回车创建标签" autocomplete="off" />
+            <span class="te-count" id="ceEditTagsCount"></span>
+          </div>
+          <input type="hidden" id="ceEditTags" />
+        </div>
+        <div class="tag-suggest" id="ceEditTagSuggest" hidden></div>
         <div class="info-actions" style="justify-content: flex-start">
           <button class="btn primary" id="ceEditSave">保存</button>
           <button class="btn ghost" data-close="clipEditModal">取消</button>

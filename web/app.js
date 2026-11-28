@@ -1,4 +1,4 @@
-const API = '/video-archive/api'
+﻿const API = '/video-archive/api'
 // 后端 lib/http.js 里的 API_VERSION 必须和这个一致；不一致说明前端是新的、后端还是旧的
 const REQUIRED_API = 2
 const $ = (selector) => document.querySelector(selector)
@@ -140,6 +140,7 @@ async function load({ silent = false } = {}) {
     state.live = live
     state.clips = clips.clips || []
     state.tags = { presets: tags.presets || [], used: tags.used || [] }
+    for (const editor of Object.values(tagEditors)) editor?.refreshSuggest()
     state.clipTypes = Array.isArray(live.config?.clipTypes) ? live.config.clipTypes : []
     try {
       const view = await api('/games')
@@ -1185,8 +1186,7 @@ function refreshDetail(id) {
   if (!state.dirty) {
     $('#dTitle').value = item.user?.title || item.name
     $('#dSummary').value = item.user?.summary ?? ''
-    $('#dTags').value = (item.user?.tags || []).join(', ')
-    paintTagChips('#dTagPresets', $('#dTags'))
+    tagEditors.detail?.set(item.user?.tags || [])
   }
 
   const duration = Number(item.meta?.duration) || 0
@@ -1231,7 +1231,7 @@ async function saveDetail() {
         id: item.id,
         title: $('#dTitle').value.trim(),
         summary: $('#dSummary').value.trim(),
-        tags: $('#dTags').value,
+        tags: tagEditors.detail ? tagEditors.detail.get() : [],
         game: $('#dGame').value.trim(),
       },
     })
@@ -1417,7 +1417,7 @@ function splitTags(value) {
     .filter(Boolean)
 }
 
-/** 预设标签 + 库里已用过的标签，去重后给标签栏用 */
+/** 预设标签 + 库里已用过的标签，去重后给推荐标签用 */
 function tagPool() {
   const out = []
   const push = (tag) => {
@@ -1429,38 +1429,133 @@ function tagPool() {
   return out.slice(0, 60)
 }
 
-function paintTagChips(container, input) {
-  const box = typeof container === 'string' ? $(container) : container
-  if (!box || !input) return
-  const pool = tagPool()
-  if (!pool.length) {
-    box.hidden = true
-    box.innerHTML = ''
-    return
-  }
-  const chosen = new Set(splitTags(input.value))
-  box.hidden = false
-  box.innerHTML = pool
-    .map(
-      (tag) =>
-        `<button type="button" class="tag-chip ${chosen.has(tag) ? 'on' : ''}" data-tag="${esc(tag)}">${esc(tag)}</button>`,
-    )
-    .join('')
-  box.querySelectorAll('[data-tag]').forEach((button) => {
-    button.onclick = () => {
-      const tag = button.dataset.tag
-      const list = splitTags(input.value)
-      const index = list.indexOf(tag)
-      if (index >= 0) list.splice(index, 1)
-      else if (list.length >= 10) {
-        toast('最多 10 个标签', 'err')
-        return
-      } else list.push(tag)
-      input.value = list.join(', ')
-      input.dispatchEvent(new Event('input', { bubbles: true }))
-      paintTagChips(box, input)
+/** 三个标签编辑器实例（详情 / 剪辑面板 / 片段信息） */
+const tagEditors = { detail: null, clip: null, clipEdit: null }
+
+/**
+ * 标签编辑器：选中的标签是输入框里的胶囊，回车/逗号创建，
+ * 右侧显示还能加几个，下方面板是推荐标签（已选中的置灰）。
+ */
+function makeTagEditor({ chips, input, count, hidden, suggest, max = 10 }) {
+  const box = { tags: [] }
+  const chipsEl = $(chips)
+  const inputEl = $(input)
+  const countEl = count ? $(count) : null
+  const hiddenEl = hidden ? $(hidden) : null
+  const suggestEl = suggest ? $(suggest) : null
+
+  const sync = () => {
+    if (hiddenEl) {
+      hiddenEl.value = box.tags.join(', ')
+      hiddenEl.dispatchEvent(new Event('input', { bubbles: true }))
     }
-  })
+    if (countEl) {
+      const left = Math.max(0, max - box.tags.length)
+      countEl.textContent = left > 0 ? `还可以添加 ${left} 个标签` : '已达上限'
+    }
+  }
+
+  const renderChips = () => {
+    if (!chipsEl) return
+    chipsEl.innerHTML = box.tags
+      .map(
+        (tag) =>
+          `<span class="te-chip">${esc(tag)}<button type="button" class="te-remove" data-remove="${esc(tag)}" aria-label="移除">×</button></span>`,
+      )
+      .join('')
+    chipsEl.querySelectorAll('[data-remove]').forEach((button) => {
+      button.onclick = () => remove(button.dataset.remove)
+    })
+  }
+
+  const renderSuggest = () => {
+    if (!suggestEl) return
+    const pool = tagPool()
+    if (!pool.length) {
+      suggestEl.hidden = true
+      suggestEl.innerHTML = ''
+      return
+    }
+    suggestEl.hidden = false
+    suggestEl.innerHTML =
+      '<span class="tag-suggest-label">推荐标签：</span>' +
+      pool
+        .map((tag) => {
+          const on = box.tags.includes(tag)
+          return `<button type="button" class="tag-chip${on ? ' on' : ''}" data-suggest="${esc(tag)}"${on ? ' disabled' : ''}>${esc(tag)}</button>`
+        })
+        .join('')
+    suggestEl.querySelectorAll('[data-suggest]').forEach((button) => {
+      button.onclick = () => add(button.dataset.suggest)
+    })
+  }
+
+  const render = () => {
+    renderChips()
+    renderSuggest()
+    sync()
+  }
+
+  function add(raw) {
+    const tag = String(raw || '')
+      .trim()
+      .replace(/^#/, '')
+      .slice(0, 20)
+    if (!tag) return
+    if (box.tags.includes(tag)) return
+    if (box.tags.length >= max) {
+      toast(`最多 ${max} 个标签`, 'err')
+      return
+    }
+    box.tags.push(tag)
+    render()
+  }
+
+  function remove(tag) {
+    const index = box.tags.indexOf(tag)
+    if (index >= 0) box.tags.splice(index, 1)
+    render()
+  }
+
+  if (inputEl) {
+    inputEl.addEventListener('keydown', (event) => {
+      if (event.isComposing) return
+      if (event.key === 'Enter' || event.key === ',' || event.key === '，') {
+        event.preventDefault()
+        add(inputEl.value)
+        inputEl.value = ''
+      } else if (event.key === 'Backspace' && !inputEl.value && box.tags.length) {
+        event.preventDefault()
+        box.tags.pop()
+        render()
+      }
+    })
+    inputEl.addEventListener('input', () => {
+      if (!/[,，]/.test(inputEl.value)) return
+      const parts = inputEl.value.split(/[,，]/)
+      inputEl.value = parts.pop() || ''
+      for (const part of parts) add(part)
+    })
+    inputEl.addEventListener('blur', () => {
+      if (!inputEl.value.trim()) return
+      add(inputEl.value)
+      inputEl.value = ''
+    })
+  }
+
+  return {
+    set(tags) {
+      const list = Array.isArray(tags) ? tags : splitTags(tags)
+      box.tags = list.map((tag) => String(tag).trim()).filter(Boolean).slice(0, max)
+      render()
+    },
+    get() {
+      return [...box.tags]
+    },
+    refreshSuggest() {
+      renderSuggest()
+    },
+  }
 }
 
 function playClip(id) {
@@ -1532,8 +1627,7 @@ function openClipEdit(id) {
     .concat(clipTypesList().map((type) => `<option value="${esc(type)}">${esc(type)}</option>`))
     .join('')
   select.value = clip.type || ''
-  $('#ceEditTags').value = (clip.tags || []).join(', ')
-  paintTagChips('#ceEditTagPresets', $('#ceEditTags'))
+  tagEditors.clipEdit?.set(clip.tags || [])
   $('#clipEditModal').hidden = false
   document.body.style.overflow = 'hidden'
 }
@@ -1555,7 +1649,7 @@ async function saveClipEdit() {
         patch: {
           title: $('#ceEditTitle').value.trim(),
           type: $('#ceEditType').value,
-          tags: $('#ceEditTags').value,
+          tags: tagEditors.clipEdit ? tagEditors.clipEdit.get() : [],
         },
       },
     })
@@ -1656,11 +1750,7 @@ function openClipEditor() {
       .join('')
     typeSelect.value = clipTypesList().includes(state.clipType) ? state.clipType : ''
   }
-  const tagsInput = $('#ceTags')
-  if (tagsInput) {
-    tagsInput.value = ''
-    paintTagChips('#ceTagPresets', tagsInput)
-  }
+  tagEditors.clip?.set([])
   const player = $('#cePlayer')
   player.src = mediaUrl(`${API}/video?id=${encodeURIComponent(item.id)}`)
   try {
@@ -1742,7 +1832,7 @@ async function ceAdd() {
         end: Number(ce.out) || 0,
         title: ($('#ceTitleInput').value || '').trim(),
         type: $('#ceType').value || '',
-        tags: $('#ceTags').value || '',
+        tags: tagEditors.clip ? tagEditors.clip.get() : [],
       },
     })
     closeClipEditor()
@@ -2127,9 +2217,27 @@ function bind() {
   ;['#dTitle', '#dSummary', '#dTags', '#dGame'].forEach((selector) => {
     $(selector).addEventListener('input', markDirty)
   })
-  $('#dTags').addEventListener('input', () => paintTagChips('#dTagPresets', $('#dTags')))
-  $('#ceTags').addEventListener('input', () => paintTagChips('#ceTagPresets', $('#ceTags')))
-  $('#ceEditTags').addEventListener('input', () => paintTagChips('#ceEditTagPresets', $('#ceEditTags')))
+  tagEditors.detail = makeTagEditor({
+    chips: '#dTagsChips',
+    input: '#dTagsInput',
+    count: '#dTagsCount',
+    hidden: '#dTags',
+    suggest: '#dTagSuggest',
+  })
+  tagEditors.clip = makeTagEditor({
+    chips: '#ceTagsChips',
+    input: '#ceTagsInput',
+    count: '#ceTagsCount',
+    hidden: '#ceTags',
+    suggest: '#ceTagSuggest',
+  })
+  tagEditors.clipEdit = makeTagEditor({
+    chips: '#ceEditTagsChips',
+    input: '#ceEditTagsInput',
+    count: '#ceEditTagsCount',
+    hidden: '#ceEditTags',
+    suggest: '#ceEditTagSuggest',
+  })
   $('#btnSaveTagPresets').onclick = async () => {
     const button = $('#btnSaveTagPresets')
     button.disabled = true
@@ -2138,7 +2246,7 @@ function bind() {
     try {
       await patchConfig({ tagPresets: $('#cfgTagPresets').value })
       toast('常用标签已保存')
-      paintTagChips('#dTagPresets', $('#dTags'))
+      for (const editor of Object.values(tagEditors)) editor?.refreshSuggest()
     } catch (error) {
       toast(error.message, 'err')
     } finally {
